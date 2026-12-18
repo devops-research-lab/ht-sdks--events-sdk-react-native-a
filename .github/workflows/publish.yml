@@ -1,13 +1,4 @@
 name: Publish
-
-on:
-  workflow_dispatch:
-    secrets:
-      GITHUB_TOKEN:
-        required: true
-      NPM_TOKEN:
-        required: true
-
 jobs:
   publish:
     name: Publish to npm
@@ -17,48 +8,53 @@ jobs:
       contents: write
       issues: write
     steps:
-      - uses: actions/checkout@v2
-        with:
-          persist-credentials: false
-          token: ${{ secrets.GITHUB_TOKEN }}
+    - uses: actions/checkout@v2
+      with:
+        persist-credentials: false
+        token: ${{ secrets.GITHUB_TOKEN }}
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+    - run: corepack enable
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+        cache: yarn
+    - name: Config and Build
+      run: 'npm config set //registry.npmjs.org/:_authToken ${NPM_TOKEN}
 
-      # Workaround for corepack enable in node
-      # Source: (https://github.com/actions/setup-node/issues/899#issuecomment-1828798029)
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: corepack enable
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: yarn
-      # End workaround
+        yarn install --immutable
 
-      - name: Config and Build
-        run: |
-          npm config set //registry.npmjs.org/:_authToken ${NPM_TOKEN}
-          yarn install --immutable
-          yarn build
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        yarn build
 
-      - name: Publish (All)
-        if: github.event.inputs.workspace == ''
-        run: yarn release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        '
+      env:
+        NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    - name: Publish (All)
+      if: github.event.inputs.workspace == ''
+      run: yarn release
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        YARN_NPM_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+    - name: Update Apps
+      run: 'yarn install --no-immutable
 
-      - name: Update Apps
-        run: |
-          yarn install --no-immutable
-          yarn e2e install --no-immutable
-          yarn example install --no-immutable
+        yarn e2e install --no-immutable
 
-      - name: Commit Updated App Locks
-        run: |
-          git add yarn.lock
-          git add examples/E2E/yarn.lock
-          git add examples/AnalyticsReactNativeExample/yarn.lock
-          git commit -m "chore(release): update lockfiles [skip ci]" --no-verify
-          git push
+        yarn example install --no-immutable
+
+        '
+    - name: Commit Updated App Locks
+      run: 'git add yarn.lock
+
+        git add examples/E2E/yarn.lock
+
+        git add examples/AnalyticsReactNativeExample/yarn.lock
+
+        git commit -m "chore(release): update lockfiles [skip ci]" --no-verify
+
+        git push
+
+        '
+'on':
+  workflow_dispatch: null
